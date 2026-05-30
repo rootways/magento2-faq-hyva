@@ -1,0 +1,25 @@
+{
+    "name": "rootways/module-faq-hyva",
+    "description": "Hyvä Themes compatibility module for Rootways_Faq",
+    "type": "magento2-module",
+    "require": {
+        "magento/framework": "*",
+        "hyva-themes/magento2-compat-module-fallback": "*"
+    },
+    "authors": [{
+        "name": "Rootways",
+        "email": "developer@rootways.com"
+    }],
+    "suggest": {
+        "rootways/faq": "Native Rootways FAQ module (install separately if not using composer path)"
+    },
+    "license": "proprietary",
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Hyva\\RootwaysFaq\\": ""
+        }
+    }
+}

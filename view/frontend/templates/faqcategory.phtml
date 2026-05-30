@@ -1,0 +1,51 @@
+<?php
+/**
+ * Hyvä storefront template (overrides Rootways_Faq::faqcategory.phtml when Hyvä theme is active).
+ *
+ * @var \Rootways\Faq\Block\FaqCategory $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+$categories = $block->getFaqCategories();
+?>
+<?php if (!empty($categories)): ?>
+    <script>
+        function initRwFaqCategoryNav() {
+            return {
+                activeCat: 0,
+                init() {
+                    window.addEventListener('rw-faq-search', () => {
+                        this.activeCat = 0;
+                    });
+                },
+                select(catId) {
+                    this.activeCat = catId;
+                    window.dispatchEvent(new CustomEvent('rw-faq-reload', {detail: {catid: catId}}));
+                }
+            };
+        }
+    </script>
+    <div class="rw-faq-category-items mb-6" x-data="initRwFaqCategoryNav()">
+        <ul class="flex flex-wrap gap-2 list-none p-0 m-0">
+            <li>
+                <a href="#"
+                   class="inline-block px-3 py-2 rounded border border-gray-300 hover:bg-gray-50 hover:text-black"
+                   :class="{ 'bg-gray-900 text-white border-gray-900': activeCat === 0 }"
+                   @click.prevent="select(0)">
+                    <?= $escaper->escapeHtml(__('All FAQ(s)')) ?>
+                </a>
+            </li>
+            <?php foreach ($categories as $category): ?>
+                <?php $cid = (int) $category->getId(); ?>
+                <li>
+                    <a href="#"
+                       class="inline-block px-3 py-2 rounded border border-gray-300 hover:bg-gray-50 hover:text-black"
+                       :class="{ 'bg-gray-900 text-white border-gray-900': activeCat === <?= $cid ?> }"
+                       @click.prevent="select(<?= $cid ?>)">
+                        <?= $escaper->escapeHtml((string) $category->getCatTitle()) ?>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>

@@ -1,0 +1,166 @@
+<?php
+/**
+ * Hyvä storefront template (overrides Rootways_Faq::product-faq.phtml when Hyvä theme is active).
+ *
+ * @var \Rootways\Faq\Block\Faq $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$questions = $block->getProductFaqs();
+$title = $block->getProductFaqTitleConfig();
+$loadMore = $block->getLoadMore();
+$faqPerPage = (int) $block->getFaqPerPage();
+$loadmoreTitle = $block->getLoadMoreTitle();
+$design = $block->getDesignConfig();
+$faqSchemaEntities = [];
+$questionCount = $questions ? (int) $questions->count() : 0;
+$initialVisible = $loadMore && $faqPerPage > 0 && $questionCount > $faqPerPage ? $faqPerPage : $questionCount;
+$rwFaqJsonFlags = JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+$rwFaqJsSuffix = preg_replace('/\W/', '_', uniqid('rwfaq_', true));
+$rwFaqAccordionConfig = [
+    'visible' => (int) $initialVisible,
+    'perPage' => (int) $faqPerPage,
+    'total' => (int) $questionCount,
+    'loadMoreEnabled' => (bool) $loadMore,
+];
+?>
+
+<?php if (!$questionCount): ?>
+    <p class="no-faq text-gray-600"><?= $escaper->escapeHtml(__('There is no FAQ found.')) ?></p>
+<?php endif; ?>
+
+<?php if ($questionCount): ?>
+    <script>
+        (function () {
+            if (typeof window.initRwFaqAccordion !== 'function') {
+                window.initRwFaqAccordion = function (config) {
+                    return {
+                        open: null,
+                        visible: config.visible,
+                        perPage: config.perPage,
+                        total: config.total,
+                        loadMoreEnabled: !!config.loadMoreEnabled,
+                        toggle(idx) {
+                            this.open = this.open === idx ? null : idx;
+                        },
+                        showItem(i) {
+                            return i < this.visible;
+                        },
+                        canLoadMore() {
+                            return this.loadMoreEnabled && this.perPage > 0 && this.visible < this.total;
+                        },
+                        loadMore() {
+                            this.visible = Math.min(this.total, this.visible + this.perPage);
+                        }
+                    };
+                };
+            }
+        })();
+        function initRwFaqProductFaq<?= /** @noEscape */ $rwFaqJsSuffix ?>() {
+            return initRwFaqAccordion(<?= /* @noEscape */ json_encode($rwFaqAccordionConfig, $rwFaqJsonFlags) ?>);
+        }
+    </script>
+    <div <?= !$block->isAjaxRequest() ? 'id="faqResults"' : '' ?>>
+        <div class="rw-faq-main-wrapper"
+             x-data="initRwFaqProductFaq<?= /** @noEscape */ $rwFaqJsSuffix ?>()">
+            <?php if ($title && $block->getData('page_layout') === 'product_full_width'): ?>
+                <h2 class="text-xl font-semibold mb-4"><?= $escaper->escapeHtml($title) ?></h2>
+            <?php endif; ?>
+
+            <div class="rw-faq-content-items space-y-2">
+                <?php $faqIndex = 0; ?>
+                <?php foreach ($questions as $question): ?>
+                    <?php
+                    $faqId = 'faq' . ($faqIndex + 1);
+                    $answerHtml = $block->filterOutputHtml($question->getAnswer());
+                    $faqSchemaEntities[] = [
+                        '@type' => 'Question',
+                        'name' => trim((string) $question->getQuestion()),
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => trim(preg_replace('/\s+/', ' ', strip_tags((string) $answerHtml))),
+                        ],
+                    ];
+                    ?>
+                    <div class="rw-faq-content-category-item border border-gray-200 rounded overflow-hidden"
+                         :class="{ 'rw-faq-content-category-item-active': open === <?= (int) $faqIndex ?> }"
+                         x-show="showItem(<?= (int) $faqIndex ?>)"
+                         x-cloak
+                         role="region">
+                        <div class="rw-faq-content-category-item-question flex justify-between items-center cursor-pointer px-4 py-3 select-none"
+                             role="button"
+                             tabindex="0"
+                             :aria-expanded="open === <?= (int) $faqIndex ?> ? 'true' : 'false'"
+                             aria-controls="<?= $escaper->escapeHtmlAttr($faqId) ?>"
+                             @click="toggle(<?= (int) $faqIndex ?>)"
+                             @keydown.enter.prevent="toggle(<?= (int) $faqIndex ?>)"
+                             @keydown.space.prevent="toggle(<?= (int) $faqIndex ?>)">
+                            <div class="rw-faq-content-category-item-question-text pr-2"><?= $escaper->escapeHtml($question->getQuestion()) ?></div>
+                            <span class="rw-faq-content-category-item-question-icon shrink-0 transition-transform"
+                                  :class="{ 'rotate-180': open === <?= (int) $faqIndex ?> }">&#9662;</span>
+                        </div>
+                        <div class="rw-faq-content-category-item-answer border-t border-gray-100"
+                             id="<?= $escaper->escapeHtmlAttr($faqId) ?>"
+                             role="region"
+                             x-show="open === <?= (int) $faqIndex ?>"
+                             x-transition.opacity.duration.200ms
+                             x-cloak
+                             :aria-hidden="open === <?= (int) $faqIndex ?> ? 'false' : 'true'">
+                            <div class="rw-faq-content-category-item-answer-text px-4 py-3 prose prose-sm max-w-none"><?= /* @noEscape */ $answerHtml ?></div>
+                        </div>
+                    </div>
+                    <?php $faqIndex++; ?>
+                <?php endforeach; ?>
+
+                <?php if ($loadMore && $questionCount > $faqPerPage): ?>
+                    <button type="button"
+                            class="rw-load-more-faq w-full text-center py-3 px-4 rounded cursor-pointer border border-gray-300 hover:bg-gray-50"
+                            x-show="canLoadMore()"
+                            @click.prevent="loadMore()">
+                        <?= $escaper->escapeHtml((string) $loadmoreTitle) ?>
+                    </button>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <?php if (!$block->isAjaxRequest()): ?>
+        <style>
+            .rw-faq-main-wrapper .rw-faq-content-category-item-question {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['header']['bgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['header']['color']) ?>;
+                font-size: <?= $escaper->escapeHtmlAttr($design['header']['fontsize']) ?>px;
+            }
+            .rw-faq-main-wrapper .rw-faq-content-category-item-question:hover {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['header']['hoverbgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['header']['hovercolor']) ?>;
+            }
+            .rw-faq-main-wrapper .rw-faq-content-category-item-active .rw-faq-content-category-item-question {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['header']['activebgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['header']['activecolor']) ?>;
+            }
+            .rw-faq-main-wrapper .rw-faq-content-category-item-answer {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['content']['bgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['content']['color']) ?>;
+                font-size: <?= $escaper->escapeHtmlAttr($design['content']['fontsize']) ?>px;
+            }
+            .rw-faq-main-wrapper .rw-load-more-faq {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['loadmore']['bgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['loadmore']['color']) ?>;
+                font-size: <?= $escaper->escapeHtmlAttr($design['loadmore']['fontsize']) ?>px;
+            }
+            .rw-faq-main-wrapper .rw-load-more-faq:hover {
+                background-color: #<?= $escaper->escapeHtmlAttr($design['loadmore']['hoverbgcolor']) ?>;
+                color: #<?= $escaper->escapeHtmlAttr($design['loadmore']['hovercolor']) ?>;
+            }
+        </style>
+    <?php endif; ?>
+    <?php if (!$block->isAjaxRequest() && !empty($faqSchemaEntities)): ?>
+        <script type="application/ld+json">
+            <?= /* @noEscape */ json_encode([
+                '@context' => 'https://schema.org',
+                '@type' => 'FAQPage',
+                'mainEntity' => $faqSchemaEntities,
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>
+        </script>
+    <?php endif; ?>
+<?php endif; ?>

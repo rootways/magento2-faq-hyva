@@ -1,0 +1,73 @@
+<?php
+/**
+ * Hyvä storefront template (overrides Rootways_Faq::searchbox.phtml when Hyvä theme is active).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Rootways\Faq\ViewModel\ProductFaqViewModel|null $faqViewModel
+ */
+$faqViewModel = $block->getViewModel();
+$enableSearchBtn = $faqViewModel ? $faqViewModel->getAjaxTriggerMode() : 'key';
+$searchQuery = (string) $block->getRequest()->getParam('query');
+$rwFaqJsonFlags = JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+$rwFaqJsSuffix = preg_replace('/\W/', '_', uniqid('rwfaqsearch_', true));
+$rwFaqSearchBoxConfig = [
+    'initialQuery' => $searchQuery,
+    'minLen' => 3,
+    'trigger' => $enableSearchBtn,
+];
+?>
+<script>
+    (function () {
+        if (typeof window.initRwFaqSearchBox !== 'function') {
+            window.initRwFaqSearchBox = function (config) {
+                return {
+                    query: config.initialQuery,
+                    minLen: config.minLen,
+                    trigger: config.trigger,
+                    runSearch() {
+                        const q = (this.query || '').trim();
+                        if (q.length >= this.minLen || q.length === 0) {
+                            window.dispatchEvent(new CustomEvent('rw-faq-reload', {detail: {query: q, catid: 0}}));
+                            window.dispatchEvent(new CustomEvent('rw-faq-search'));
+                        }
+                    },
+                    onInputKeyMode() {
+                        if (this.trigger !== 'key') {
+                            return;
+                        }
+                        const q = (this.query || '').trim();
+                        if (q.length >= this.minLen || q.length === 0) {
+                            this.runSearch();
+                        }
+                    }
+                };
+            };
+        }
+    })();
+    function initRwFaqSearchBoxPage<?= /** @noEscape */ $rwFaqJsSuffix ?>() {
+        return initRwFaqSearchBox(<?= /* @noEscape */ json_encode($rwFaqSearchBoxConfig, $rwFaqJsonFlags) ?>);
+    }
+</script>
+<div class="rw-product-faq-search flex flex-wrap gap-2 items-center mb-6"
+     x-data="initRwFaqSearchBoxPage<?= /** @noEscape */ $rwFaqJsSuffix ?>()">
+    <input type="search"
+           id="faqSearch"
+           name="query"
+           class="flex-1 min-w-[12rem] max-w-md border border-gray-300 rounded px-3 py-2 bg-white text-gray-900"
+           x-model="query"
+           placeholder="<?= $escaper->escapeHtmlAttr(__('Enter Search keyword(s)')) ?>"
+           <?php if ($enableSearchBtn === 'key'): ?>
+           @input.debounce.400ms="onInputKeyMode()"
+           <?php endif; ?>
+           @keydown.enter.prevent="runSearch()"
+    />
+    <?php if ($enableSearchBtn === 'button'): ?>
+        <button type="button"
+                id="faqSearchButton"
+                class="bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700"
+                @click.prevent="runSearch()">
+            <?= $escaper->escapeHtml(__('Search')) ?>
+        </button>
+    <?php endif; ?>
+</div>
